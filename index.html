@@ -2149,7 +2149,7 @@ function vProfile(){
     '<p class="muted small" style="margin:0;line-height:1.6">'+esc(subLabel())+(isSubscribed()?"":". Full access is "+PRICE+"/month by Raast / UBL Pay QR.")+'</p></div>'+
     (isSubscribed()?"":'<button class="btn btn-primary" data-act="paywall">Upgrade · '+PRICE+'/month</button>')+'</section>';
   html+='<div class="sectiontitle"><h2>Questions students ask</h2></div><section class="card pad faq">'+
-    '<details><summary>How do I pay?</summary><p>Tap Upgrade and scan the QR code with Raast, UBL Pay, Easypaisa, JazzCash or your bank app — any app that scans Raast QR codes works. It is labelled “Study with MediAce”, the amount is Rs. 800, and the code is valid until 31 Dec 2026.</p></details>'+
+    '<details><summary>How do I pay?</summary><p>Tap Upgrade and scan the QR code with Raast, UBL Pay, Easypaisa, JazzCash or your bank app — any app that scans Raast QR codes works. It is labelled “Study with MediAce”, the amount is Rs. 800, and the code is valid until 31 Dec 2027.</p></details>'+
     '<details><summary>I have paid. What now?</summary><p>Email us at '+SUPPORT_EMAIL+' from the address you registered with — a screenshot of the payment helps, but the email address is the important part. We activate accounts by hand, within 24 hours and usually the same day. Sign in again after that and everything is open.</p></details>'+
     '<details><summary>I paid yesterday and it still shows Free</summary><p>First check you are signed in with the same email you sent us — this is the usual cause. Still Free after 24 hours? Email '+SUPPORT_EMAIL+' again with your payment date and we will trace it. You will not lose paid days while we sort it out.</p></details>'+
     '<details><summary>What does the Rs. 800 cover?</summary><p>One month of everything: every MCQ in every block and subject, the Past Paper, Repeated and Most Important sets, Last Aid, mocks up to 50 MCQs, and your Review list, bookmarks, flashcards and block notes. No auto-renewal — it simply ends after 30 days unless you pay again.</p></details>'+
@@ -2720,8 +2720,8 @@ function openPaywall(reason){
     'That was the free '+FREE_LIMIT+' for this subject. Full access opens every MCQ in every block — Past Papers, Repeated, Last Aid and longer mocks included.</p>'+
     (profileNotice?'<div class="formerror" style="margin-top:15px">'+esc(profileNotice)+'</div>':"")+
     '<div style="display:flex;align-items:baseline;gap:9px;margin:19px 0 4px"><span class="pricebig" style="color:var(--teal)">'+PRICE+'</span><span class="muted" style="font-weight:800">/ month, everything open</span></div>'+
-    '<img class="qrimg" src="'+QR_IMAGE+'" alt="Raast UBL Pay QR code — Study with MediAce, Rs. 800, expiry 31 Dec 2026">'+
-    '<p class="qrcaption">Raast, UBL Pay, Easypaisa, JazzCash or your bank app · <b>Rs. 800</b> · “Study with MediAce” · valid until 31 Dec 2026</p>'+
+    '<img class="qrimg" src="'+QR_IMAGE+'" alt="Raast UBL Pay QR code — Study with MediAce, Rs. 800, expiry 31 Dec 2027">'+
+    '<p class="qrcaption">Raast, UBL Pay, Easypaisa, JazzCash or your bank app · <b>Rs. 800</b> · “Study with MediAce” · valid until 31 Dec 2027</p>'+
     '<div class="steps">'+
       '<div class="step"><b class="num">1</b><span>Scan the QR with Raast, UBL Pay, Easypaisa, JazzCash or your bank app.</span></div>'+
       '<div class="step"><b class="num">2</b><span>Pay <b>Rs. 800</b> — that is one month, everything open, no auto-renewal.</span></div>'+
