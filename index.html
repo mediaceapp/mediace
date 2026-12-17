@@ -174,12 +174,14 @@ label.field{display:block;font-weight:800;font-size:13.5px;margin:0 0 7px}
 .herostats span{font-size:11.5px;font-weight:700;color:#bfe6ec;line-height:1.35;display:block;margin-top:2px}
 @media(max-width:560px){.herostats{grid-template-columns:repeat(2,1fr)}.ecg{display:none}}
 .yeargrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
-.yearcard{text-align:left;padding:18px;border-radius:20px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow-sm);width:100%;transition:transform .15s,border-color .15s}
+.yearcard{display:flex;flex-direction:column;text-align:left;padding:18px;border-radius:20px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow-sm);width:100%;transition:transform .15s,border-color .15s}
 .yearcard:hover{transform:translateY(-2px);border-color:var(--teal)}
-.yearcard .yicon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;margin-bottom:12px}
+.yearcard .yicon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;margin-bottom:12px;align-self:flex-start;flex:none}
 .yearcard h3{margin:0 0 3px;font-size:17px}
-.yearcard p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
-.yearcard .meta{display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;color:var(--muted);margin-top:8px}
+.yearcard p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.55;flex:1}
+.yearcard .meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;font-size:12.5px;font-weight:800;color:var(--muted);margin-top:auto;padding-top:10px;line-height:1.45}
+.yearcard .meta .yblocks{flex:1 1 130px;min-width:0}
+.yearcard .meta .ycount{margin-left:auto;white-space:nowrap;color:var(--teal)}
 .programrow{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .program{padding:17px;border-radius:18px;border:1.5px dashed var(--line);background:var(--surface)}
 .program.active{border:1.5px solid var(--teal);background:linear-gradient(160deg,var(--surface),var(--surface2))}
@@ -231,7 +233,14 @@ label.field{display:block;font-weight:800;font-size:13.5px;margin:0 0 7px}
 .options{display:grid;gap:11px}
 .option{display:flex;gap:13px;align-items:flex-start;text-align:left;width:100%;padding:15px 16px;border-radius:15px;
   border:1.5px solid var(--line);background:var(--surface);font-size:var(--qfs);line-height:1.5;min-height:54px;transition:border-color .12s,background .12s}
-.option:hover{border-color:var(--teal)}
+@media(hover:hover) and (pointer:fine){.option:hover{border-color:var(--teal)}}
+.option:focus:not(:focus-visible){outline:none;box-shadow:none}
+/* After moving to a new question the pointer may sit over an option
+   it never chose; suppress that hover outline until it moves. */
+.suppress-hover .option:hover{border-color:var(--line)}
+.suppress-hover .option.selected:hover{border-color:var(--blue)}
+.suppress-hover .option.correct:hover{border-color:var(--green)}
+.suppress-hover .option.wrong:hover{border-color:var(--red)}
 .option .letter{width:31px;height:31px;border-radius:10px;background:var(--surface2);color:var(--teal);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
 .option.selected{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--surface))}
 .option.selected .letter{background:var(--blue);color:#fff}
@@ -456,7 +465,7 @@ var SUPPORT_EMAIL = "mediace.support@gmail.com";
    status: unknown|checking|yes|no|unavailable */
 var adminAccess = {status:"unknown", error:""};
 var PRICE = "Rs 800";
-var APP_VERSION = "1.5.0";
+var APP_VERSION = "1.5.1";
 var SUPABASE_URL = "https://vaowcgqjwarvdptkzpai.supabase.co";
 var SUPABASE_KEY = "sb_publishable_DVrxsgvxUSsX22EgWlb47w_d4myfwET";
 var QR_IMAGE = "assets/raast-qr-800.png";
@@ -603,6 +612,10 @@ function orderedSubjects(){
   SUBJECT_ORDER.forEach(function(sub){
     if(SYSTEMS[sub]||withQ.some(function(q){return canonSubject(q)===sub;})) out.push(sub);
   });
+  /* Subjects the live sections table lists beyond the built-in order. */
+  Object.keys(SYSTEMS).forEach(function(sub){
+    if(out.indexOf(canonSubject(sub))<0&&out.indexOf(sub)<0) out.push(sub);
+  });
   withQ.forEach(function(sub){
     var canon=canonSubject(sub);
     if(out.indexOf(canon)<0&&out.indexOf(sub)<0) out.push(sub);
@@ -610,13 +623,20 @@ function orderedSubjects(){
   return out;
 }
 function tagCount(tag){ return countWhere(null,null,null,tag); }
+/* One subject count everywhere (hero, footer, System tile, About,
+   Admin): the subjects listed for system-wise study, derived from the
+   sections data plus any subject that has questions. */
+function bankSubjectCount(){ return orderedSubjects().length; }
+/* "1 question", "2 questions" — singular handling for every count. */
+function plural(n,one,many){ return n+" "+(n===1?one:(many||one+"s")); }
+function qCount(n){ return plural(n,"question"); }
 function metaById(id){ for(var i=0;i<META.length;i++) if(META[i].id===id) return META[i]; return null; }
 function lettersFor(q){ return "ABCDE".split("").filter(function(L){ return opts(q)["ABCDE".indexOf(L)]||L===q.correct_answer; }); }
 function subjectLabel(q){ return q.module_name+(q.section?" · "+q.section:""); }
 function refreshBankStats(){
   BANK_TOTAL=countWhere();
   BANK_BLOCKS=BLOCK_ROWS.length||14;
-  BANK_SUBJECTS=allSubjects().length;
+  BANK_SUBJECTS=bankSubjectCount();
   YEARS.forEach(function(y){
     y.bank=yearCount(y.name);
     var blocks=BLOCK_ROWS.filter(function(b){return mapYear(b.year_name)===y.name;})
@@ -708,7 +728,7 @@ function isSubscribed(){
 }
 function subLabel(){
   if(isAdmin()) return "Admin · unlimited access";
-  if(isSubscribed()) return "Premium · expires "+fmtDate(S.user.subscription_expires_at)+" ("+daysLeft(S.user.subscription_expires_at)+" days left)";
+  if(isSubscribed()) return "Premium · expires "+fmtDate(S.user.subscription_expires_at)+" ("+plural(daysLeft(S.user.subscription_expires_at),"day")+" left)";
   if(S.user && S.user.subscription_expires_at) return "Subscription expired "+fmtDate(S.user.subscription_expires_at);
   return "Free plan · "+FREE_LIMIT+" questions per subject";
 }
@@ -1214,7 +1234,7 @@ function renderChrome(){
   document.getElementById("footer").innerHTML=
     '<b style="color:var(--ink)">MediAce — Ace every block</b> <span class="muted">· v'+APP_VERSION+'</span><br>'+
     'MCQ practice for UHS MBBS students, organised by year, block and subject.'+
-    (bankStatus==="ready"?' '+BANK_TOTAL+' questions across '+BANK_SUBJECTS+' subjects.':'')+'<br>'+
+    (bankStatus==="ready"?' '+qCount(BANK_TOTAL)+' · '+plural(BANK_SUBJECTS,"subject")+'.':'')+'<br>'+
     '<button class="footlink" data-act="go" data-view="about">About</button> · '+
     '<button class="footlink" data-act="go" data-view="terms">Terms</button> · '+
     '<button class="footlink" data-act="go" data-view="privacy">Privacy</button> · '+
@@ -1231,6 +1251,22 @@ function toast(msg){
   var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");},3200);
 }
+function dismissToast(){
+  clearTimeout(toastTimer); toastTimer=null;
+  var t=document.getElementById("toast");
+  if(t){ t.classList.remove("show"); t.textContent=""; }
+}
+/* Clear any focus/hover outline carried over from the previous
+   question so nothing on the new one looks pre-selected. */
+function clearOptionCarryover(){
+  if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
+  var app=document.getElementById("app");
+  if(app) app.classList.add("suppress-hover");
+}
+document.addEventListener("pointermove",function(){
+  var app=document.getElementById("app");
+  if(app) app.classList.remove("suppress-hover");
+},{passive:true});
 function go(v){
   stopExamTimer(); view=v; render(); window.scrollTo(0,0);
   var need=[];
@@ -1329,7 +1365,7 @@ function dashboardHtml(){
     '</div>'+
     '<div class="dashgrid">'+
       '<div><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">'+
-        '<b>Daily goal</b><span class="muted small">'+goalDone+' of '+S.goal.target+' questions today'+(goalDone>=S.goal.target?" · done for today":"")+'</span></div>'+
+        '<b>Daily goal</b><span class="muted small">'+goalDone+' of '+qCount(S.goal.target)+' today'+(goalDone>=S.goal.target?" · done for today":"")+'</span></div>'+
         '<div class="progress" style="margin:10px 0 12px"><i style="width:'+goalPct+'%"></i></div>'+
         '<div class="chiprow">'+[10,20,30,50].map(function(n){
           return '<button class="chip '+(S.goal.target===n?"active":"")+'" data-act="goal-set" data-target="'+n+'">'+n+'/day</button>';
@@ -1337,7 +1373,7 @@ function dashboardHtml(){
       '<div><div style="display:flex;justify-content:space-between;gap:10px;align-items:center">'+
         '<b>'+icon("calendar",16)+' Exam countdown</b>'+
         '<span class="pill '+(examDays!==null&&examDays<=30?"red":"")+'">'+
-        (examDays===null?"Not set":examDays<0?"Date passed":examDays===0?"Exam today — best of luck":examDays+" days left")+'</span></div>'+
+        (examDays===null?"Not set":examDays<0?"Date passed":examDays===0?"Exam today — best of luck":plural(examDays,"day")+" left")+'</span></div>'+
         '<label class="field" for="examDate" style="margin-top:12px">Your exam date</label>'+
         '<input class="input" id="examDate" type="date" data-change="exam-date" value="'+esc(S.examDate||"")+'">'+
         '<p class="muted small" style="margin:9px 0 0;line-height:1.55">Add your professional exam date — the countdown stays here so revision stays honest.</p></div>'+
@@ -1345,15 +1381,23 @@ function dashboardHtml(){
   return html;
 }
 function tilesHtml(){
+  var repeatedN=tagCount("Repeated");
+  var lastAidN=tagCount("Important")+tagCount("Most Important")+repeatedN;
   var tiles=[
-    ["system","layers","#0b7f8c","System MCQs","Anatomy by region, physio by system",orderedSubjects().length+" subjects"],
-    ["subject","book","#1673c9","Subject MCQs","Pick your year, block, then subject",BANK_TOTAL+" questions"],
-    ["past","note","#6d4fc2","Past Papers","UHS papers, subject by subject",tagCount("Past Paper")+" questions"],
-    ["repeated","flip","#c2417a","Repeated MCQs","The ones UHS keeps asking",tagCount("Repeated")+" tagged"],
+    ["system","layers","#0b7f8c","System MCQs","Anatomy by region, physio by system",plural(bankSubjectCount(),"subject")],
+    ["subject","book","#1673c9","Subject MCQs","Pick your year, block, then subject",qCount(BANK_TOTAL)],
+    ["past","note","#6d4fc2","Past Papers","UHS papers, subject by subject",qCount(tagCount("Past Paper"))],
+    ["repeated","flip","#c2417a","Repeated MCQs","The ones UHS keeps asking",repeatedN+" tagged"],
     ["mock","timer","#0f7a55","Mock Tests","One minute per MCQ, full block","10–50 questions"],
     ["flash","layers","#b45309","Flash Cards","Your tough ones, on cards",S.flashcards.length+" in your deck"],
-    ["lastaid","zap","#b91c1c","Last Aid","For the last week before the paper",(tagCount("Important")+tagCount("Most Important")+tagCount("Repeated"))+" high-yield"]
-  ];
+    ["lastaid","zap","#b91c1c","Last Aid","For the last week before the paper",lastAidN+" high-yield"]
+  ].filter(function(t){
+    /* No empty features: Repeated / Last Aid appear only once their
+       tagged sets exist. Flash Cards stay — students build that deck. */
+    if(t[0]==="repeated") return repeatedN>0;
+    if(t[0]==="lastaid") return lastAidN>0;
+    return true;
+  });
   return '<div class="sectiontitle"><h2>Where to start</h2></div><div class="tilegrid">'+
     tiles.map(function(t){
       return '<button class="tile" data-act="tile" data-tile="'+t[0]+'">'+
@@ -1378,18 +1422,18 @@ function vLastAid(){
   groups.forEach(function(g){
     var n=tagCount(g[0]);
     html+='<section class="card pad"><span class="pill '+(g[0]==="Most Important"?"red":g[0]==="Important"?"amber":"")+'">'+g[0]+'</span>'+
-      '<h3 style="margin:12px 0 5px">'+n+' questions</h3><p class="muted small" style="margin:0 0 16px;line-height:1.6">'+g[1]+'</p>'+
+      '<h3 style="margin:12px 0 5px">'+qCount(n)+'</h3><p class="muted small" style="margin:0 0 16px;line-height:1.6">'+g[1]+'</p>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
       '<button class="btn btn-primary btn-sm" data-act="lastaid-start" data-tag="'+g[0]+'" '+(n?"":"disabled")+'>Practise</button>'+
       '<button class="btn btn-soft btn-sm" data-act="lastaid-quick" data-tag="'+g[0]+'" '+(n?"":"disabled")+'>Quick review</button></div></section>';
   });
-  return html+'</div>'+(isSubscribed()?"":'<p class="muted small" style="margin-top:16px">Free plan: first '+FREE_LIMIT+' questions of each set. Full access ('+PRICE+'/month) opens the rest.</p>');
+  return html+'</div>'+(isSubscribed()?"":'<p class="muted small" style="margin-top:16px">Free plan: first '+qCount(FREE_LIMIT)+' of each set. Full access ('+PRICE+'/month) opens the rest.</p>');
 }
 function openNotifications(){
   var items=[];
   if(S.wrong.length) items.push([S.wrong.length+" wrong question"+(S.wrong.length===1?"":"s")+" waiting in Review","review"]);
   var goalDone=S.goal.date===todayKey()?S.goal.done:0;
-  if(goalDone<S.goal.target) items.push([(S.goal.target-goalDone)+" questions left to reach today's goal","study"]);
+  if(goalDone<S.goal.target) items.push([qCount(S.goal.target-goalDone)+" left to reach today's goal","study"]);
   else items.push(["Daily goal done — see you tomorrow","home"]);
   if(!isSubscribed()) items.push(["Free plan: "+FREE_LIMIT+" questions per subject · Full access "+PRICE+"/month","paywall"]);
   else items.push([subLabel(),"profile"]);
@@ -1406,7 +1450,7 @@ function openRepeatedChoice(){
   var n=tagCount("Repeated");
   openModal('<button class="iconbtn close" data-act="close-modal" aria-label="Close">'+icon("x",19)+'</button>'+
     '<span class="pill">Repeated MCQs</span><h2 style="margin-top:13px">How do you want to practise?</h2>'+
-    '<p class="muted" style="line-height:1.65;margin:0 0 18px">'+(n?n+" Repeated MCQs are ready.":"The Repeated set is still being marked from past papers. Past Papers are open now — they cover much of the same ground.")+'</p>'+
+    '<p class="muted" style="line-height:1.65;margin:0 0 18px">'+(n?plural(n,"Repeated MCQ")+" "+(n===1?"is":"are")+" ready.":"The Repeated set is still being marked from past papers. Past Papers are open now — they cover much of the same ground.")+'</p>'+
     '<div class="grid" style="gap:11px">'+
     '<button class="card resultcard" data-act="repeated-tutor"><b>Tutor mode</b><p>See the answer and explanation after each MCQ.</p></button>'+
     '<button class="card resultcard" data-act="repeated-timed"><b>Timed mode</b><p>One minute per MCQ. Answers shown only at the end.</p></button>'+
@@ -1420,6 +1464,7 @@ function startRepeatedTimed(){
   closeModal(); toast("Setting your timed set…");
   ensureQuestions(ids).then(function(ok){
     if(!ok){ toast("MCQs didn’t load — try again."); return; }
+    dismissToast();
     exam={ids:ids,index:0,answers:{},endsAt:Date.now()+ids.length*60000,
       title:"Repeated MCQs · Timed",timer:null,confirmSubmit:false};
     view="examrun"; render(); window.scrollTo(0,0); startExamTimer();
@@ -1493,7 +1538,7 @@ function vHome(){
       '<span class="yicon" style="background:'+y.color+'">'+icon("book",22)+'</span>'+
       '<h3>'+y.name+'</h3><p>'+y.desc+'</p>'+
       '<span class="progress"><i style="width:'+(BANK_TOTAL?Math.min(100,ycount/BANK_TOTAL*100):0)+'%"></i></span>'+
-      '<span class="meta"><span>'+y.blocks.join(" · ")+'</span><span>'+(bankStatus==="loading"?"Loading…":bankStatus==="error"?"Couldn’t load — retry above":ycount?ycount+" questions":"In preparation")+'</span></span></button>';
+      '<span class="meta"><span class="yblocks">'+y.blocks.join(" · ")+'</span><span class="ycount">'+(bankStatus==="loading"?"Loading…":bankStatus==="error"?"Couldn’t load — retry above":ycount?qCount(ycount):"In preparation")+'</span></span></button>';
   });
   html+='</div>';
 
@@ -1551,7 +1596,7 @@ function vStudy(){
     html+='<div class="sectiontitle" style="margin-top:4px"><h2>Choose your year</h2></div><div class="yeargrid">';
     YEARS.forEach(function(y){
       html+='<button class="yearcard" data-act="year" data-year="'+y.name+'"><span class="yicon" style="background:'+y.color+'">'+icon("book",22)+'</span>'+
-        '<h3>'+y.name+'</h3><p>'+y.desc+'</p><span class="meta"><span>'+y.blocks.join(" · ")+'</span><span>'+(bankStatus==="error"?"Unavailable":y.bank?y.bank+" questions":"In preparation")+'</span></span></button>';
+        '<h3>'+y.name+'</h3><p>'+y.desc+'</p><span class="meta"><span class="yblocks">'+y.blocks.join(" · ")+'</span><span class="ycount">'+(bankStatus==="error"?"Unavailable":y.bank?qCount(y.bank):"In preparation")+'</span></span></button>';
     });
     return html+'</div>';
   }
@@ -1565,7 +1610,7 @@ function vStudy(){
     year.blocks.forEach(function(b){
       var n=blockCount(study.year,b), subs=subjectsIn(study.year,b);
       html+='<button class="card blockcard" data-act="block" data-block="'+b+'">'+
-        '<span class="pill '+(n?"":"grey")+'">'+(n?n+" questions":"In preparation")+'</span>'+
+        '<span class="pill '+(n?"":"grey")+'">'+(n?qCount(n):"In preparation")+'</span>'+
         '<h3 style="margin-top:11px">'+b+'</h3>'+
         (blockModules(b)?'<p style="color:var(--teal);font-weight:700">'+esc(blockModules(b))+'</p>':"")+
         '<p style="margin-top:5px">'+(n?subs.join(" · "):"This block’s MCQs are still being compiled.")+'</p></button>';
@@ -1591,7 +1636,7 @@ function vStudy(){
     html+='<button class="card subjectcard" data-act="subject" data-subject="'+esc(sub)+'">'+
       '<span class="sicon" style="background:'+(SUBJECT_COLORS[sub]||"#0b7f8c")+'">'+esc(sub.charAt(0))+'</span>'+
       '<span class="grow"><h3>'+esc(sub)+'</h3><p>'+
-      total+" question"+(total===1?"":"s")+
+      qCount(total)+
       (study.tag!=="All"?" · "+study.tag:"")+
       (!isSubscribed()&&total>FREE_LIMIT?" · first "+FREE_LIMIT+" free":"")+'</p>'+
       (prog?'<span class="progress"><i style="width:'+Math.round(prog.correct/Math.max(1,prog.attempted)*100)+'%"></i></span>'+
@@ -1611,8 +1656,8 @@ function vStudySystem(){
       html+='<button class="card subjectcard" data-act="sys-subject" data-subject="'+esc(sub)+'">'+
         '<span class="sicon" style="background:'+(SUBJECT_COLORS[sub]||SUBJECT_COLORS[canonSubject(sub)]||"#0b7f8c")+'">'+esc(sub.charAt(0))+'</span>'+
         '<span class="grow"><h3>'+esc(sub)+'</h3><p>'+
-        (sys.length?sys.length+" systems":"")+
-        (n?" · "+n+" question"+(n===1?"":"s"):" · MCQs in preparation")+
+        (sys.length?plural(sys.length,"system"):"")+
+        (n?" · "+qCount(n):" · MCQs in preparation")+
         '</p></span>'+icon("chevR",20)+'</button>';
     });
     return html+'</div><p class="muted small" style="margin-top:14px">Every subject follows the UHS modular curriculum — pick one to practise system by system. Subjects marked “in preparation” open as their MCQs are compiled.</p>';
@@ -1622,23 +1667,23 @@ function vStudySystem(){
   var generalN=systemQuestions(sub,"__general__",study.tag).length;
   html+='<nav class="crumb"><button data-act="sys-back">Subjects</button>'+icon("chevR",15)+'<span>'+esc(sub)+'</span></nav>'+
     '<div class="sectiontitle" style="margin-top:0"><h2>'+esc(sub)+' — systems</h2>'+
-    '<span class="spacer"></span><span class="muted small">'+sections.length+' systems'+
+    '<span class="spacer"></span><span class="muted small">'+plural(sections.length,"system")+
     (study.tag!=="All"?" · "+esc(study.tag):"")+'</span></div><div class="blockgrid">';
   html+='<button class="card blockcard" data-act="sys-section" data-section="__all__">'+
-    '<span class="pill '+(allN?"":"grey")+'">'+(allN?allN+" questions open":"No MCQs yet")+'</span>'+
+    '<span class="pill '+(allN?"":"grey")+'">'+(allN?qCount(allN)+" open":"No MCQs yet")+'</span>'+
     '<h3 style="margin-top:11px">All '+esc(sub)+' MCQs</h3><p>Every '+esc(sub)+' question in one set, across all blocks.</p></button>';
   sections.forEach(function(sec){
     var n=systemQuestions(sub,sec,study.tag).length;
     var sp=S.sectionProgress[sub+"|"+sec];
     html+='<button class="card blockcard" data-act="sys-section" data-section="'+esc(sec)+'">'+
-      '<span class="pill '+(n?"":"grey")+'">'+(n?n+" questions":"No MCQs yet")+'</span>'+
+      '<span class="pill '+(n?"":"grey")+'">'+(n?qCount(n):"No MCQs yet")+'</span>'+
       '<h3 style="margin-top:11px">'+esc(sec)+'</h3><p>'+
       (sp?sp.attempted+" attempted · "+Math.round(sp.correct/sp.attempted*100)+"% accuracy"
          :n?"Not attempted yet":"MCQs for this system are being compiled")+'</p></button>';
   });
   if(generalN){
     html+='<button class="card blockcard" data-act="sys-section" data-section="__general__">'+
-      '<span class="pill amber">'+generalN+' questions</span>'+
+      '<span class="pill amber">'+qCount(generalN)+'</span>'+
       '<h3 style="margin-top:11px">General</h3><p>'+esc(sub)+' MCQs not yet sorted into a system — practising them here keeps every question reachable.</p></button>';
   }
   html+='</div>';
@@ -1696,7 +1741,7 @@ function searchResultsHtml(){
   });
   html+='</div>';
   if(!isSubscribed()&&hits.length>FREE_LIMIT)
-    html+='<section class="card lockcard" style="margin-bottom:22px"><div class="eicon">'+icon("lock",26)+'</div><h3 style="margin:0 0 6px">'+(hits.length-FREE_LIMIT)+' more results</h3><p class="muted" style="margin:0 0 16px">Full access opens every result, not just the first '+FREE_LIMIT+'.</p><button class="btn btn-primary" data-act="paywall">Full access · '+PRICE+'/month</button></section>';
+    html+='<section class="card lockcard" style="margin-bottom:22px"><div class="eicon">'+icon("lock",26)+'</div><h3 style="margin:0 0 6px">'+plural(hits.length-FREE_LIMIT,"more result")+'</h3><p class="muted" style="margin:0 0 16px">Full access opens every result, not just the first '+FREE_LIMIT+'.</p><button class="btn btn-primary" data-act="paywall">Full access · '+PRICE+'/month</button></section>';
   return html;
 }
 
@@ -1718,6 +1763,7 @@ function startContext(title,sub,qs,opts){
           locked:total>accessible.length, index:opts.index||0, answers:{}, counted:{},
           mode:opts.mode||"test", back:opts.back||"study", subject:opts.subject||null,
           year:opts.year||null, block:opts.block||null, finished:false };
+    dismissToast();
     if(ctx.index>=ctx.ids.length) ctx.index=Math.max(0,ctx.ids.length-1);
     saveContinue();
     view="question"; render(); window.scrollTo(0,0);
@@ -1740,7 +1786,7 @@ function optionHtml(q,letter,state,act){
   var text=opts(q)["ABCDE".indexOf(letter)];
   var verdict=state==="correct"?'<span class="verdict">'+icon("check",20)+'</span>':state==="wrong"?'<span class="verdict">'+icon("x",20)+'</span>':"";
   var cls="option"+(state?" "+state:"");
-  if(act) return '<button class="'+cls+'" data-act="'+act+'" data-letter="'+letter+'" aria-label="Option '+letter+'"><span class="letter">'+letter+'</span><span>'+esc(text)+'</span>'+verdict+'</button>';
+  if(act) return '<button class="'+cls+'" data-act="'+act+'" data-letter="'+letter+'" aria-pressed="' + (state==="selected") + '" aria-label="Option '+letter+'"><span class="letter">'+letter+'</span><span>'+esc(text)+'</span>'+verdict+'</button>';
   return '<div class="'+cls+'"><span class="letter">'+letter+'</span><span>'+esc(text)+'</span>'+verdict+'</div>';
 }
 function vQuestion(){
@@ -1808,7 +1854,7 @@ function vQuickReview(){
       '<label class="learned"><input type="checkbox" data-change="learned" data-id="'+id+'" '+(learned?"checked":"")+'> Mark as learned</label></section>';
   });
   if(ctx.locked){
-    html+='<section class="card lockcard"><div class="eicon">'+icon("lock",26)+'</div><h3 style="margin:0 0 6px">'+(ctx.total-ctx.ids.length)+' more MCQs in this set</h3>'+
+    html+='<section class="card lockcard"><div class="eicon">'+icon("lock",26)+'</div><h3 style="margin:0 0 6px">'+plural(ctx.total-ctx.ids.length,"more MCQ")+' in this set</h3>'+
       '<p class="muted" style="margin:0 0 16px">Free plan shows the first '+FREE_LIMIT+'. The rest of this set opens with full access ('+PRICE+'/month).</p>'+
       '<button class="btn btn-primary" data-act="paywall">'+icon("zap",17)+' Get full access</button></section>';
   }
@@ -1859,7 +1905,7 @@ function vExamSetup(){
     html+='<div class="grid" style="gap:10px;margin-bottom:18px">'+
       '<div style="display:flex;justify-content:space-between"><span class="muted">Subjects mixed</span><b>'+subjectsIn(examSetup.year,examSetup.block).join(", ")+'</b></div>'+
       '<div style="display:flex;justify-content:space-between"><span class="muted">Questions in mock</span><b>'+take+(take<examSetup.count?' <span class="muted small">of '+blockCount(examSetup.year,examSetup.block)+' in block</span>':"")+'</b></div>'+
-      '<div style="display:flex;justify-content:space-between"><span class="muted">Time allowed</span><b>'+take+' minutes</b></div>'+
+      '<div style="display:flex;justify-content:space-between"><span class="muted">Time allowed</span><b>'+plural(take,"minute")+'</b></div>'+
       '<div style="display:flex;justify-content:space-between"><span class="muted">Marking</span><b>No negative marking</b></div></div>'+
       '<button class="btn btn-primary" style="width:100%" data-act="exam-start">'+icon("timer",18)+' Start timed exam</button>'+
       '<p class="muted small" style="margin:12px 0 0;line-height:1.55">The clock starts as soon as you tap. You can jump between MCQs and change answers until you submit.</p>';
@@ -1877,6 +1923,7 @@ function startExam(){
       toast("The mock didn’t load — check your connection and try again.");
       return;
     }
+    dismissToast();
     exam={ ids:ids, index:0, answers:{}, endsAt:Date.now()+ids.length*60000,
            title:examSetup.year+" · "+examSetup.block, timer:null, confirmSubmit:false };
     view="examrun"; render(); window.scrollTo(0,0); startExamTimer();
@@ -1912,7 +1959,7 @@ function vExamRun(){
       : '<button class="btn btn-primary" data-act="exam-submit-ask">'+icon("check",17)+' Submit exam</button>')+'</div>';
   if(exam.confirmSubmit){
     html+='<div class="explain" style="margin-top:16px"><b class="head">'+icon("info",18)+' Submit now?</b>'+
-      'You have answered '+answered+' of '+exam.ids.length+' questions'+(answered<exam.ids.length?" — "+(exam.ids.length-answered)+" will be marked as skipped.":".")+
+      'You have answered '+answered+' of '+qCount(exam.ids.length)+(answered<exam.ids.length?" — "+(exam.ids.length-answered)+" will be marked as skipped.":".")+
       '<div style="display:flex;gap:9px;margin-top:13px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="exam-submit">Yes, submit</button>'+
       '<button class="btn btn-ghost btn-sm" data-act="exam-submit-cancel">Keep answering</button></div></div>';
   }
@@ -1925,6 +1972,7 @@ function vExamRun(){
   return html;
 }
 function submitExam(){
+  dismissToast();
   stopExamTimer();
   var correct=0,wrong=0,skipped=0,bySubject={};
   exam.ids.forEach(function(id){
@@ -2125,8 +2173,8 @@ function vProfile(){
   var dark=document.documentElement.dataset.theme==="dark";
   html+='<div class="sectiontitle"><h2>Your MediAce</h2></div><section class="card" style="overflow:hidden">'+
     '<button class="rowline" data-act="go" data-view="review"><span class="ricon" style="background:var(--red-bg);color:var(--red)">'+icon("review",20)+'</span><span class="grow"><b>Review wrong questions</b><span>'+S.wrong.length+' waiting for revision</span></span>'+icon("chevR",19)+'</button>'+
-    '<button class="rowline" data-act="go" data-view="bookmarks"><span class="ricon">'+icon("bookmark",20)+'</span><span class="grow"><b>Bookmarks</b><span>'+S.bookmarks.length+' saved questions</span></span>'+icon("chevR",19)+'</button>'+
-    '<button class="rowline" data-act="go" data-view="flashcards"><span class="ricon" style="background:var(--violet-bg);color:var(--violet)">'+icon("layers",20)+'</span><span class="grow"><b>Flashcards</b><span>'+S.flashcards.length+' cards in your deck</span></span>'+icon("chevR",19)+'</button>'+
+    '<button class="rowline" data-act="go" data-view="bookmarks"><span class="ricon">'+icon("bookmark",20)+'</span><span class="grow"><b>Bookmarks</b><span>'+qCount(S.bookmarks.length)+' saved</span></span>'+icon("chevR",19)+'</button>'+
+    '<button class="rowline" data-act="go" data-view="flashcards"><span class="ricon" style="background:var(--violet-bg);color:var(--violet)">'+icon("layers",20)+'</span><span class="grow"><b>Flashcards</b><span>'+plural(S.flashcards.length,"card")+' in your deck</span></span>'+icon("chevR",19)+'</button>'+
     '<button class="rowline" data-act="go" data-view="notes"><span class="ricon" style="background:var(--amber-bg);color:var(--amber)">'+icon("note",20)+'</span><span class="grow"><b>Block notes</b><span>Your notes and lecture photos, by block</span></span>'+icon("chevR",19)+'</button>'+
     (isAdmin()?'<button class="rowline" data-act="go" data-view="admin"><span class="ricon" style="background:var(--green-bg);color:var(--green)">'+icon("shield",20)+'</span><span class="grow"><b>Admin panel</b><span>Students, question bank, publishing</span></span>'+icon("chevR",19)+'</button>':"")+
   '</section>';
@@ -2178,11 +2226,13 @@ function vAbout(){
   '<p>MediAce is MCQ practice built around how UHS actually examines MBBS students: by <b>year, block and subject</b>, with past-paper questions marked as Past Paper, Repeated, Important and Most Important.</p>'+
   '<p>It started with a simple frustration — students revising from scattered PDFs and screenshots the week before a block exam, with no record of what they kept getting wrong. MediAce keeps that record for you: every MCQ you miss goes to your Review list, and your accuracy is tracked subject by subject, so revision time goes where marks are being lost.</p>'+
   '<p>The bank is compiled and checked in Lahore and grows block by block. When students flag a wrong key, we check it against the textbook and correct it — that feedback loop is a feature, not a formality.</p>'+
-  '<p><b>Version '+APP_VERSION+'</b> · Questions: '+(bankStatus==="ready"?BANK_TOTAL+" MCQs across "+BANK_SUBJECTS+" subjects":"loading")+'<br>'+
+  '<p><b>Version '+APP_VERSION+'</b> · Questions: '+(bankStatus==="ready"?plural(BANK_TOTAL,"MCQ")+" · "+plural(BANK_SUBJECTS,"subject"):"loading")+'<br>'+
   'Support: <a href="mailto:'+SUPPORT_EMAIL+'">'+SUPPORT_EMAIL+'</a> — payment and activation questions are answered from the same inbox.</p>'+
   '</section>'+
   '<div class="sectiontitle"><h2>What’s new</h2></div><section class="card pad">'+
     '<div class="relrow"><div class="ver"><b>'+APP_VERSION+'</b><div class="muted tiny">Dec 2026</div></div>'+
+    '<p>Small fixes from student testing: one consistent subject count, tidier year cards and counts, and a cleaner mock-exam flow. Repeated MCQs and Last Aid now appear once their sets are marked.</p></div>'+
+    '<div class="relrow"><div class="ver"><b>1.5.0</b><div class="muted tiny">Dec 2026</div></div>'+
     '<p>System-wise MCQs now follow the UHS modular curriculum subject by subject — Anatomy by region, Physiology by system, Medicine by specialty — and every block is labelled with its UHS modules, from Foundation-I in Block 1 to Medicine &amp; Paediatrics in Final Block A.</p></div>'+
     '<div class="relrow"><div class="ver"><b>1.3.0</b><div class="muted tiny">Nov 2026</div></div>'+
     '<p>Timed mocks up to 50 MCQs with a question palette and subject-wise result breakdown. Wrong answers from mocks now join your Review list automatically.</p></div>'+
@@ -2290,12 +2340,12 @@ function bankStatsSection(){
   var blocksWith=(COUNTS||META).reduce(function(acc,q){acc[q.year_name+"|"+q.block_name]=1;return acc;},{});
   html+='<div class="statboxes" style="margin-bottom:14px">'+
     '<div class="statbox card"><b>'+BANK_TOTAL+'</b><span>Total questions</span></div>'+
-    '<div class="statbox card"><b>'+BANK_SUBJECTS+'</b><span>Subjects</span></div>'+
+    '<div class="statbox card"><b>'+BANK_SUBJECTS+'</b><span>Subjects listed</span></div>'+
     '<div class="statbox card"><b>'+Object.keys(blocksWith).length+' / '+BANK_BLOCKS+'</b><span>Blocks with questions</span></div></div>';
   html+='<div class="gapgrid"><section class="card pad"><h3 style="margin:0 0 4px">By year &amp; block</h3>'+
     '<p class="muted small" style="margin:0">Red blocks are empty — fill these first. Amber blocks are thin (under 20).</p>';
   YEARS.forEach(function(y){
-    html+='<div class="progrow"><div class="top"><b>'+esc(y.name)+'</b><span class="muted">'+yearCount(y.name)+' questions</span></div><div class="blockchips">'+
+    html+='<div class="progrow"><div class="top"><b>'+esc(y.name)+'</b><span class="muted">'+qCount(yearCount(y.name))+'</span></div><div class="blockchips">'+
       y.blocks.map(function(b){
         var n=blockCount(y.name,b);
         return '<span class="bchip '+(n===0?"gap":n<20?"low":"")+'" title="'+esc(blockModules(b))+'">'+esc(b)+' · '+n+'</span>';
@@ -2322,7 +2372,7 @@ function bankStatsSection(){
   html+='<section class="card pad" style="margin-top:14px"><h3 style="margin:0 0 4px">System classification</h3>'+
     '<p class="muted small" style="margin:0 0 10px">System-wise MCQs only show a question under a system when its <b>section</b> tag matches that system exactly. '+
     (unclassified.length
-      ?'<b style="color:var(--amber)">'+unclassified.length+' of '+META.length+' questions</b> have no matching section yet — students reach them under their subject’s General set. Add the section column when importing, using the exact system names from Study → By Subject &amp; System.'
+      ?'<b style="color:var(--amber)">'+unclassified.length+' of '+qCount(META.length)+'</b> have no matching section yet — students reach them under their subject’s General set. Add the section column when importing, using the exact system names from Study → By Subject &amp; System.'
       :'Every question is tagged with a system — System-wise browsing is fully sorted.')+'</p>'+
     (unclassified.length?'<div class="blockchips">'+Object.keys(unBySubject).sort(function(a,b){return unBySubject[b]-unBySubject[a];}).map(function(sub){
       return '<span class="bchip low">'+esc(sub)+' · '+unBySubject[sub]+' unclassified</span>';
@@ -2331,7 +2381,7 @@ function bankStatsSection(){
     '<p class="muted small" style="margin:0 0 10px">Subjects at the top have the fewest questions. Grow these to balance the bank.</p><div class="subjectbars">';
   subjects.forEach(function(sub){
     var n=bySubject[sub];
-    html+='<div class="progrow"><div class="top"><b>'+esc(sub)+'</b><span class="muted">'+n+' questions'+(n<10?' · needs more':'')+'</span></div>'+
+    html+='<div class="progrow"><div class="top"><b>'+esc(sub)+'</b><span class="muted">'+qCount(n)+(n<10?' · needs more':'')+'</span></div>'+
       '<div class="progress"><i style="width:'+Math.max(2,Math.round(n/maxSub*100))+'%"></i></div></div>';
   });
   return html+'</div></section>';
@@ -2491,7 +2541,7 @@ function runImport(){
     if(!importState.rows.length){
       importState.status="done";
       importState.message=importState.inserted+" question(s) inserted into Supabase. The bank statistics above refresh automatically.";
-      toast("Import complete — "+importState.inserted+" questions added.");
+      toast("Import complete — "+qCount(importState.inserted)+" added.");
       render(true); loadBank();
       return;
     }
@@ -2695,7 +2745,7 @@ function vAdmin(){
       '<span class="avatar">'+esc(u.email.charAt(0).toUpperCase())+'</span>'+
       '<div style="flex:1;min-width:200px"><b style="word-break:break-all">'+esc(u.email)+'</b>'+
       '<p class="muted small" style="margin:3px 0 0">'+
-      (isActive?"Premium until "+fmtDate(u.subscription_expires_at)+" ("+daysLeft(u.subscription_expires_at)+" days left)"
+      (isActive?"Premium until "+fmtDate(u.subscription_expires_at)+" ("+plural(daysLeft(u.subscription_expires_at),"day")+" left)"
         :u.subscription_expires_at?"Expired "+fmtDate(u.subscription_expires_at):"Free plan")+'</p></div>'+
       '<span class="pill '+(isActive?"green":"grey")+'">'+(isActive?"Active":"Free")+'</span>'+
       '<button class="btn '+(isActive?"btn-soft":"btn-primary")+' btn-sm" data-act="admin-activate" data-id="'+esc(u.id)+'">'+
@@ -2831,7 +2881,7 @@ document.addEventListener("click",function(e){
     else go(t.dataset.view);
     return;
   }
-  if(act==="goal-set"){ S.goal.target=Number(t.dataset.target); save(); toast("Daily goal: "+S.goal.target+" MCQs."); render(true); return; }
+  if(act==="goal-set"){ S.goal.target=Number(t.dataset.target); save(); toast("Daily goal: "+plural(S.goal.target,"MCQ")+"."); render(true); return; }
   if(act==="tile"){
     closeModal();
     var tile=t.dataset.tile;
@@ -2942,9 +2992,9 @@ document.addEventListener("click",function(e){
     if(!right&&S.wrong.indexOf(q.id)<0){ S.wrong.push(q.id); save(); addWrongCloud(q.id); }
     render(true); return;
   }
-  if(act==="q-prev"){ if(ctx.index>0){ctx.index--; saveContinue(); render(); window.scrollTo(0,0);} return; }
+  if(act==="q-prev"){ if(ctx.index>0){ctx.index--; saveContinue(); render(); window.scrollTo(0,0); clearOptionCarryover();} return; }
   if(act==="q-next"){
-    if(ctx.index<ctx.ids.length-1){ ctx.index++; saveContinue(); render(); window.scrollTo(0,0); }
+    if(ctx.index<ctx.ids.length-1){ ctx.index++; saveContinue(); render(); window.scrollTo(0,0); clearOptionCarryover(); }
     else if(ctx.locked){ openPaywall(); }
     else { ctx.finished=true; render(); window.scrollTo(0,0); }
     return;
@@ -2991,10 +3041,10 @@ document.addEventListener("click",function(e){
   if(act==="exam-block"){ examSetup.block=t.dataset.block; render(true); return; }
   if(act==="exam-count"){ examSetup.count=Number(t.dataset.count); render(true); return; }
   if(act==="exam-start"){ startExam(); return; }
-  if(act==="exam-answer"){ exam.answers[exam.ids[exam.index]]=t.dataset.letter; exam.confirmSubmit=false; render(true); startExamTimer(); return; }
-  if(act==="exam-next"){ if(exam.index<exam.ids.length-1){exam.index++; exam.confirmSubmit=false; render(); window.scrollTo(0,0); startExamTimer();} return; }
-  if(act==="exam-prev"){ if(exam.index>0){exam.index--; exam.confirmSubmit=false; render(); window.scrollTo(0,0); startExamTimer();} return; }
-  if(act==="exam-jump"){ exam.index=Number(t.dataset.index); exam.confirmSubmit=false; render(); window.scrollTo(0,0); startExamTimer(); return; }
+  if(act==="exam-answer"){ exam.answers[exam.ids[exam.index]]=t.dataset.letter; exam.confirmSubmit=false; render(true); clearOptionCarryover(); startExamTimer(); return; }
+  if(act==="exam-next"){ if(exam.index<exam.ids.length-1){exam.index++; exam.confirmSubmit=false; render(); window.scrollTo(0,0); clearOptionCarryover(); startExamTimer();} return; }
+  if(act==="exam-prev"){ if(exam.index>0){exam.index--; exam.confirmSubmit=false; render(); window.scrollTo(0,0); clearOptionCarryover(); startExamTimer();} return; }
+  if(act==="exam-jump"){ exam.index=Number(t.dataset.index); exam.confirmSubmit=false; render(); window.scrollTo(0,0); clearOptionCarryover(); startExamTimer(); return; }
   if(act==="exam-submit-ask"){ exam.confirmSubmit=true; render(true); startExamTimer(); window.scrollTo(0,document.body.scrollHeight); return; }
   if(act==="exam-submit-cancel"){ exam.confirmSubmit=false; render(true); startExamTimer(); return; }
   if(act==="exam-submit"){ submitExam(); return; }
