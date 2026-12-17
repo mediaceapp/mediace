@@ -14,6 +14,6 @@ Rs 800/month.
 MediAce is an installable web app: open it on Android and tap Install,
 or on iPhone use Safari → Share → Add to Home Screen.
 
-Support: support@mediace.app
+Support: mediace.support@gmail.com
 
 © 2026 MediAce. All rights reserved.
